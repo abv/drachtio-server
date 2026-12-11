@@ -80,6 +80,7 @@ namespace drachtio {
     void addNetTransaction( client_ptr client, const string& transactionId );
     void addApiRequest( client_ptr client, const string& clientMsgId );
     void removeDialog( const string& dialogId ) ;
+    void claimOrphanedDialog( client_ptr client, const string& dialogId ) ;
     void removeAppTransaction( const string& transactionId ) ;
     void removeNetTransaction( const string& transactionId ) ;
     void removeApiRequest( const string& clientMsgId ) ;

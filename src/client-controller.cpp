@@ -479,6 +479,8 @@ namespace drachtio {
     bool ClientController::sendRequestInsideDialog( client_ptr client, const string& clientMsgId, const string& dialogId, const string& startLine, 
         const string& headers, const string& body, string& transactionId ) {
 
+        claimOrphanedDialog( client, dialogId ) ;
+
         generateUuid( transactionId ) ;
         if( 0 != startLine.find("ACK") ) {
             addAppTransaction( client, transactionId ) ;
@@ -549,6 +551,21 @@ namespace drachtio {
         }
         m_mapDialogs.erase( it ) ;
         DR_LOG(log_info) << "ClientController::removeDialog - after removing dialogs count is now: " << m_mapDialogs.size()  ;
+    }
+    /* A client that sends a request inside a dialog whose owning client has
+       disconnected becomes the dialog's owner.  Without this, a dialog outlives
+       the client that created it (drachtio keeps the dialog, but its entry here
+       holds only an expired weak_ptr) and every request the far end sends in it
+       is answered 481 "unable to find client for dialog", even after the
+       application has reconnected and knows the dialog.  A dialog still owned
+       by a connected client is never taken over. */
+    void ClientController::claimOrphanedDialog( client_ptr client, const string& dialogId ) {
+        std::lock_guard<std::mutex> l( m_lock ) ;
+        mapId2Client::iterator it = m_mapDialogs.find( dialogId ) ;
+        if( m_mapDialogs.end() == it || !it->second.expired() ) return ;
+        it->second = client ;
+        DR_LOG(log_info) << "ClientController::claimOrphanedDialog - dialog " << dialogId <<
+            " had lost its client; now owned by the client that sent a request in it" ;
     }
     client_ptr ClientController::findClientForDialog( const string& dialogId ) {
         std::lock_guard<std::mutex> l( m_lock ) ;
